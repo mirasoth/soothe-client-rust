@@ -161,6 +161,39 @@ impl Client {
             .await
     }
 
+    /// Fire-and-forget `loop_follow_on` confirm (Python `send_follow_on_confirm`
+    /// parity — notification form).
+    ///
+    /// `as_mode` of `None` or empty sends `"agent"`; only `"agent"` / `"plan"`
+    /// are meaningful (the daemon normalizes anything else to `"agent"`).
+    pub async fn send_follow_on_confirm(
+        &self,
+        loop_id: &str,
+        follow_on_id: &str,
+        as_mode: Option<&str>,
+    ) -> Result<()> {
+        let mode = as_mode
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("agent");
+        let mut params = Map::new();
+        params.insert("loop_id".into(), json!(loop_id));
+        params.insert("follow_on_id".into(), json!(follow_on_id));
+        params.insert("action".into(), json!("confirm"));
+        params.insert("as_mode".into(), json!(mode));
+        self.notify("loop_follow_on", params).await
+    }
+
+    /// Fire-and-forget `loop_follow_on` dismiss (Python `send_follow_on_dismiss`
+    /// parity — notification form).
+    pub async fn send_follow_on_dismiss(&self, loop_id: &str, follow_on_id: &str) -> Result<()> {
+        let mut params = Map::new();
+        params.insert("loop_id".into(), json!(loop_id));
+        params.insert("follow_on_id".into(), json!(follow_on_id));
+        params.insert("action".into(), json!("dismiss"));
+        self.notify("loop_follow_on", params).await
+    }
+
     /// Send `loop_events` subscribe envelope (Go `SendLoopSubscribe` parity).
     ///
     /// Pass empty `wire_tier` / `stream_delivery` to omit those fields.

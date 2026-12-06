@@ -6,9 +6,12 @@
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use soothe_client::card_projection::{parse_card_custom_payload, CardProjection};
+use soothe_client::card_projection::{
+    card_step_context_pct, card_step_reason, parse_card_custom_payload, CardProjection,
+};
 use soothe_client::events::EVENT_STREAM_TOOL_CALL_UPDATE;
-use soothe_client::protocol::{decode_message, decode_message_typed, TypedMessage};
+use soothe_client::events::TOOL_BUDGET_EXHAUSTED;
+use soothe_client::protocol::{as_str, decode_message, decode_message_typed, TypedMessage};
 use soothe_client::stream_terminal::is_stream_terminal_data;
 
 const FIXTURE_SHA256: &str = "fa5da84eea8d5f96ab92e95a18f3f6d36bfb59f91203abdda85f47744bd0d05c";
@@ -147,4 +150,61 @@ fn card_frame_passthrough_via_projection() {
         frame
     );
     assert_eq!(projection.snapshot().len(), 1);
+}
+
+#[test]
+fn card_frame_carries_latest_step_card_wire_fields() {
+    // The golden card pins the latest host STEP_PROGRESS / COGNITION_REASON
+    // wire contract: step_context_pct (context fraction), step_reason
+    // (tool_budget_exhausted diagnostic), cognition_plan_last_message, and
+    // the step retry/recovery meta. The fields must survive the projection
+    // round-trip and read back through the typed accessors.
+    let doc = fixture();
+    let frame = doc["cases"]["card_frame"].clone();
+    let card_id = frame["id"].as_str().unwrap().to_string();
+    for field in [
+        "step_context_pct",
+        "step_reason",
+        "cognition_plan_last_message",
+        "step_retry_attempt",
+        "step_retry_max",
+        "step_recovered",
+        "step_prior_tool_calls",
+        "step_prior_duration_ms",
+    ] {
+        assert!(
+            frame.get(field).is_some(),
+            "fixture card_frame missing {field}"
+        );
+    }
+
+    let mut projection = CardProjection::new();
+    assert!(projection.apply(&json!({
+        "type": "soothe.card.created",
+        "data": frame
+    })));
+
+    // Accessors read the fixture's null values as None.
+    let card = projection.get(&card_id).unwrap();
+    assert_eq!(card_step_context_pct(card), None);
+    assert_eq!(card_step_reason(card), None);
+
+    // A finalize patch sets them; the projection folds the patch and the
+    // accessors surface the typed values.
+    assert!(projection.apply(&json!({
+        "type": "soothe.card.finalized",
+        "card_id": card_id,
+        "data": {
+            "step_context_pct": 0.42,
+            "step_reason": TOOL_BUDGET_EXHAUSTED,
+            "cognition_plan_last_message": "final assistant line",
+        }
+    })));
+    let card = projection.get(&card_id).unwrap();
+    assert_eq!(card_step_context_pct(card), Some(0.42));
+    assert_eq!(card_step_reason(card), Some(TOOL_BUDGET_EXHAUSTED));
+    assert_eq!(
+        as_str(card.get("cognition_plan_last_message").unwrap()),
+        "final assistant line"
+    );
 }

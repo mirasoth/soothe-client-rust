@@ -290,6 +290,37 @@ impl DaemonSession {
             .await
     }
 
+    /// Confirm the parked goal follow-on handoff on the active loop.
+    ///
+    /// The daemon enqueues the continuation goal turn (agent mode, or plan
+    /// mode when `as_mode` is `"plan"`). Fails when no loop is active.
+    pub async fn send_follow_on_confirm(
+        &self,
+        follow_on_id: &str,
+        as_mode: Option<&str>,
+    ) -> Result<()> {
+        let loop_id = self.loop_id().await;
+        if loop_id.is_empty() {
+            return Err(Error::msg("no active loop session"));
+        }
+        self.client
+            .send_follow_on_confirm(&loop_id, follow_on_id, as_mode)
+            .await
+    }
+
+    /// Dismiss the parked goal follow-on handoff on the active loop.
+    ///
+    /// Fails when no loop is active.
+    pub async fn send_follow_on_dismiss(&self, follow_on_id: &str) -> Result<()> {
+        let loop_id = self.loop_id().await;
+        if loop_id.is_empty() {
+            return Err(Error::msg("no active loop session"));
+        }
+        self.client
+            .send_follow_on_dismiss(&loop_id, follow_on_id)
+            .await
+    }
+
     /// Hot-swap the clarification mode on the running goal.
     ///
     /// Sends `loop_set_clarification_mode` with `mode` (`auto`|`manual`) and an

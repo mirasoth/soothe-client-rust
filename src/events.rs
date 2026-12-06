@@ -108,6 +108,13 @@ pub const EVENT_BRANCH_RETRY_STARTED: &str = "soothe.cognition.branch.retry.star
 /// General failure.
 pub const EVENT_GENERAL_FAILED: &str = "soothe.error.general.failed";
 
+/// Step completion reason code: the per-step tool call budget cut the stream
+/// short (Python `TOOL_BUDGET_EXHAUSTED` parity).
+///
+/// Relayed on `STEP_PROGRESS` cards via the `step_reason` field; `None` when
+/// the step completed for other reasons.
+pub const TOOL_BUDGET_EXHAUSTED: &str = "tool_budget_exhausted";
+
 /// Parsed 4-segment namespace components.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParsedNamespace {

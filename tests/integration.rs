@@ -124,6 +124,16 @@ async fn integration_loop_cards_history_messages_state() {
             Ok(v) => eprintln!("loop_state_get ok: {v:?}"),
             Err(e) => eprintln!("loop_state_get soft-fail: {e}"),
         }
+        // loop_follow_on dismiss with an unknown follow_on_id: the daemon
+        // validates the wire shape (loop_id / follow_on_id / action) and
+        // enqueues; no turn starts. Soft-fail when no daemon is running.
+        match client
+            .send_follow_on_dismiss(&loop_id, "fol_integration_probe")
+            .await
+        {
+            Ok(()) => eprintln!("loop_follow_on dismiss ok"),
+            Err(e) => eprintln!("loop_follow_on dismiss soft-fail: {e}"),
+        }
 
         client.close().await.ok();
     })

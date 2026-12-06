@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+## 0.3.17 — 2026-12-06
+
+### Added
+- **Goal follow-on handoff client methods** (Python 1.2.4 parity, unified
+  follow-on contract):
+  - `Client::send_follow_on_confirm(loop_id, follow_on_id, as_mode)` /
+    `Client::send_follow_on_dismiss(loop_id, follow_on_id)` — the
+    `loop_follow_on` wire notification confirming or dismissing a parked
+    user-confirmed handoff (the daemon enqueues the continuation goal; no turn
+    is started by the signal itself). `as_mode` of `None`/empty sends
+    `"agent"`; `"plan"` walks the plan-review continuation.
+  - `DaemonSession::send_follow_on_confirm(follow_on_id, as_mode)` /
+    `DaemonSession::send_follow_on_dismiss(follow_on_id)` — passthroughs
+    bound to the session's active loop (error when none is active).
+- **`TOOL_BUDGET_EXHAUSTED`** constant (`events`): the `step_reason` wire
+  vocabulary value for a step cut short by the per-step tool call budget
+  (Python `TOOL_BUDGET_EXHAUSTED` parity).
+- **Typed card field accessors** (`card_projection`):
+  `card_step_reason(card)` — diagnostic reason code on `STEP_PROGRESS` cards
+  (`Some(TOOL_BUDGET_EXHAUSTED)` when the budget cut the stream short);
+  `card_step_context_pct(card)` — thread context-window usage fraction
+  (`0..1`, `None` when unknown). Both read the fields the 0.3.16 fixture
+  refresh pinned.
+
+### Changed
+- Wire-golden contract test now asserts the latest host `STEP_PROGRESS` /
+  `COGNITION_REASON` card fields (`step_context_pct`, `step_reason`,
+  `cognition_plan_last_message`, step retry/recovery meta) survive the
+  card-projection round-trip and read back through the typed accessors.
+
 ## 0.3.16 — 2026-12-06
 
 ### Changed

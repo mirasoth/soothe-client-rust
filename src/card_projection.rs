@@ -179,6 +179,25 @@ impl CardProjection {
     }
 }
 
+/// Read the `step_reason` diagnostic from a card wire dict.
+///
+/// `Some(TOOL_BUDGET_EXHAUSTED)` when the per-step tool call budget cut the
+/// stream short; `None` otherwise (Python `MessageData.step_reason` parity).
+pub fn card_step_reason(card: &Map<String, Value>) -> Option<&str> {
+    card.get("step_reason")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
+/// Read the `step_context_pct` fraction from a card wire dict.
+///
+/// Thread context-window usage fraction in `0..1` on `STEP_PROGRESS` cards;
+/// `None` when unknown (Python `MessageData.step_context_pct` parity).
+pub fn card_step_context_pct(card: &Map<String, Value>) -> Option<f64> {
+    card.get("step_context_pct").and_then(|v| v.as_f64())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -243,5 +262,55 @@ mod tests {
             })),
             Some(EVENT_CARD_REPLAY_BEGIN.to_string())
         );
+    }
+
+    #[test]
+    fn step_reason_and_context_pct_round_trip_through_updates() {
+        use crate::events::TOOL_BUDGET_EXHAUSTED;
+
+        let mut proj = CardProjection::new();
+        assert!(proj.apply(&json!({
+            "type": EVENT_CARD_CREATED,
+            "card_id": "s1",
+            "data": {"id": "s1", "type": "step_progress", "content": ""}
+        })));
+        // Fresh card: both optional fields absent → None.
+        let card = proj.get("s1").unwrap();
+        assert_eq!(card_step_reason(card), None);
+        assert_eq!(card_step_context_pct(card), None);
+
+        // Live update relays both fields (host step lifecycle events).
+        assert!(proj.apply(&json!({
+            "type": EVENT_CARD_UPDATED,
+            "card_id": "s1",
+            "data": {
+                "step_reason": TOOL_BUDGET_EXHAUSTED,
+                "step_context_pct": 0.42
+            }
+        })));
+        let card = proj.get("s1").unwrap();
+        assert_eq!(card_step_reason(card), Some(TOOL_BUDGET_EXHAUSTED));
+        assert_eq!(card_step_context_pct(card), Some(0.42));
+    }
+
+    #[test]
+    fn step_reason_accessor_ignores_blank_and_wrong_types() {
+        let card = json!({
+            "id": "s2",
+            "type": "step_progress",
+            "step_reason": "   ",
+            "step_context_pct": "not-a-number"
+        });
+        let obj = card.as_object().unwrap();
+        assert_eq!(card_step_reason(obj), None);
+        assert_eq!(card_step_context_pct(obj), None);
+    }
+
+    #[test]
+    fn tool_budget_exhausted_constant_matches_host_wire() {
+        use crate::events::TOOL_BUDGET_EXHAUSTED;
+        // Mirrors the host StepCompletionReport reason vocabulary and the
+        // Python client's TOOL_BUDGET_EXHAUSTED constant.
+        assert_eq!(TOOL_BUDGET_EXHAUSTED, "tool_budget_exhausted");
     }
 }

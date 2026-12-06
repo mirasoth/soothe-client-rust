@@ -174,3 +174,89 @@ fn sync_command_client_mirrors_async_surface() {
     let c = AsyncCommandClient::new("ws://127.0.0.1:8765");
     let _ = c.with_timeout(std::time::Duration::from_secs(1));
 }
+
+// ---------------------------------------------------------------------------
+// loop_follow_on wire shape (Python send_follow_on_confirm / dismiss parity)
+// ---------------------------------------------------------------------------
+
+/// Build the `loop_follow_on` notification params the client methods emit.
+fn follow_on_params(
+    action: &str,
+    follow_on_id: &str,
+    as_mode: Option<&str>,
+) -> serde_json::Map<String, serde_json::Value> {
+    let mut params = serde_json::Map::new();
+    params.insert("loop_id".into(), serde_json::json!("loop-1"));
+    params.insert("follow_on_id".into(), serde_json::json!(follow_on_id));
+    params.insert("action".into(), serde_json::json!(action));
+    if action == "confirm" {
+        params.insert(
+            "as_mode".into(),
+            serde_json::json!(as_mode.unwrap_or("agent")),
+        );
+    }
+    params
+}
+
+#[test]
+fn follow_on_confirm_notification_wire_shape() {
+    // Envelope form the daemon router unwraps: {proto, type, method, params}.
+    let env = soothe_client::new_notification(
+        "loop_follow_on",
+        follow_on_params("confirm", "fol_abc123", Some("plan")),
+    );
+    let v = env.to_value();
+    assert_eq!(v["type"], "notification");
+    assert_eq!(v["method"], "loop_follow_on");
+    assert_eq!(v["params"]["loop_id"], "loop-1");
+    assert_eq!(v["params"]["follow_on_id"], "fol_abc123");
+    assert_eq!(v["params"]["action"], "confirm");
+    assert_eq!(v["params"]["as_mode"], "plan");
+    // Notifications carry no correlation id.
+    assert!(v.get("id").map(|i| i.is_null()).unwrap_or(true));
+}
+
+#[test]
+fn follow_on_confirm_defaults_to_agent_mode() {
+    let env = soothe_client::new_notification(
+        "loop_follow_on",
+        follow_on_params("confirm", "fol_1", None),
+    );
+    let v = env.to_value();
+    assert_eq!(v["params"]["as_mode"], "agent");
+}
+
+#[test]
+fn follow_on_dismiss_notification_wire_shape() {
+    // Dismiss carries no as_mode — the daemon ignores continuation mode on drop.
+    let env = soothe_client::new_notification(
+        "loop_follow_on",
+        follow_on_params("dismiss", "fol_abc123", None),
+    );
+    let v = env.to_value();
+    assert_eq!(v["method"], "loop_follow_on");
+    assert_eq!(v["params"]["action"], "dismiss");
+    assert_eq!(v["params"]["follow_on_id"], "fol_abc123");
+    assert!(v["params"]
+        .get("as_mode")
+        .map(|m| m.is_null())
+        .unwrap_or(true));
+}
+
+#[test]
+fn follow_on_params_match_daemon_validation_contract() {
+    // The daemon requires loop_id, follow_on_id and action (confirm|dismiss);
+    // as_mode normalizes to agent|plan. The emitted params must satisfy all.
+    for action in ["confirm", "dismiss"] {
+        let p = follow_on_params(action, "fol_x", Some("plan"));
+        assert!(p
+            .get("loop_id")
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| !s.is_empty()));
+        assert!(p
+            .get("follow_on_id")
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| !s.is_empty()));
+        assert_eq!(p.get("action").and_then(|v| v.as_str()), Some(action));
+    }
+}

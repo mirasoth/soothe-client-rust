@@ -27,7 +27,10 @@ pub mod stream_terminal;
 pub mod turn_boundary;
 pub mod verbosity;
 
-pub use card_projection::{parse_card_custom_payload, CardProjection, ParsedCardFrame};
+pub use card_projection::{
+    card_step_context_pct, card_step_reason, parse_card_custom_payload, CardProjection,
+    ParsedCardFrame,
+};
 pub use client::{Client, ClientConfig, SendInputOptions};
 pub use command_client::{AsyncCommandClient, CommandClient};
 pub use config::{load_config_from_env, Config};
@@ -49,6 +52,7 @@ pub use events::{
     EVENT_STRANGE_LOOP_REASONED, EVENT_STRANGE_LOOP_STARTED, EVENT_STRANGE_LOOP_STEP_COMPLETED,
     EVENT_STRANGE_LOOP_STEP_QUEUED, EVENT_STRANGE_LOOP_STEP_STARTED, EVENT_STREAM_TOOL_CALL_UPDATE,
     EVENT_TOOL_CALL_UPDATES_BATCH, EVENT_TOOL_COMPLETED, EVENT_TOOL_ERROR, EVENT_TOOL_STARTED,
+    TOOL_BUDGET_EXHAUSTED,
 };
 pub use heartbeat::{DaemonHealth, HeartbeatTracker};
 pub use helpers::{
