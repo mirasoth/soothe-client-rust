@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.3.16 — 2026-12-06
+
+### Changed
+- Wire-golden fixture refreshed with the host's new optional card fields:
+  `step_context_pct` (thread context-window fraction),
+  `cognition_plan_last_message` (step-completion last agent message), and
+  `step_reason` (`tool_budget_exhausted` diagnostic) on `STEP_PROGRESS` /
+  `COGNITION_REASON` cards; fixture sha256 pin updated.
+
 ## 0.3.14 — 2026-11-24
 
 ### Added
